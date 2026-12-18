@@ -64,3 +64,9 @@ python src/baseline/run_synthetic_baseline.py
 - Jaguar ID Project (citizen science source of the data): https://www.jaguaridproject.com
 - HotSpotter — patterned species instance recognition (classic local-feature animal Re-ID)
 - Kaggle "Jaguar Re-ID" competition notes: retrieval-first pipelines (embedding + similarity + reranking) vastly outperform classification heads on this metric
+
+## License
+
+All rights reserved for now. The license will be decided as the project evolves.
+Feedback, issues and discussions are welcome.
+For permission to use, please open an issue or contact me.

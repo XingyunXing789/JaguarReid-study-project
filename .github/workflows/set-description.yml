@@ -1,0 +1,22 @@
+name: Set repository description
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/set-description.yml'
+
+permissions:
+  contents: read
+  administration: write
+
+jobs:
+  update-description:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Update About description
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api -X PATCH repos/XingyunXing789/jaguar-reid-learning \
+            -f description="Learning journal for the Jaguar Re-Identification Challenge. All rights reserved for now; license to be decided as the project evolves."
