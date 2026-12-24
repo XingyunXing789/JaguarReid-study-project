@@ -129,6 +129,46 @@ class TestCosineSimilarityMatrix:
         assert np.all(sims <= 1.0 + 1e-12)
 
 
+class TestBuildBackboneWeights:
+    """Pretrained weight selection must be model-specific (no hardcoded V2)."""
+
+    @pytest.mark.parametrize("model_name", ["resnet18", "resnet50"])
+    def test_pretrained_uses_default_weights(self, monkeypatch, model_name):
+        pytest.importorskip("torch")
+        import torchvision.models as torchvision_models
+
+        from reid import embeddings
+
+        captured = {}
+        original = torchvision_models.resnet18
+
+        def fake_factory(*, weights=None):
+            captured["weights"] = weights
+            return original(weights=None)
+
+        monkeypatch.setattr(torchvision_models, model_name, fake_factory)
+        model, dim = embeddings.build_backbone(model_name, pretrained=True)
+        assert captured["weights"] == "DEFAULT"
+        assert dim in (512, 2048)
+
+    def test_random_init_uses_none_weights(self, monkeypatch):
+        pytest.importorskip("torch")
+        import torchvision.models as torchvision_models
+
+        from reid import embeddings
+
+        captured = {}
+        original = torchvision_models.resnet18
+
+        def fake_factory(*, weights=None):
+            captured["weights"] = weights
+            return original(weights=None)
+
+        monkeypatch.setattr(torchvision_models, "resnet18", fake_factory)
+        embeddings.build_backbone("resnet18", pretrained=False)
+        assert captured["weights"] is None
+
+
 class TestBuildDatasetCounts:
     def test_counts_honored(self, tmp_path):
         from experiments.run_patterned_images_experiment import build_dataset

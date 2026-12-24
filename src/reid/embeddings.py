@@ -34,7 +34,10 @@ def build_backbone(model_name: str = "resnet50", pretrained: bool = True):
     _, torchvision = _require_torch()
     import torch.nn as nn
 
-    weights = "IMAGENET1K_V2" if pretrained else None
+    # "DEFAULT" asks torchvision for each model's own default ImageNet weights.
+    # Hardcoding "IMAGENET1K_V2" broke resnet18 (which only ships V1) with a
+    # KeyError, so weight selection must stay model-specific.
+    weights = "DEFAULT" if pretrained else None
     if model_name == "resnet50":
         model = torchvision.models.resnet50(weights=weights)
         model.fc = nn.Identity()

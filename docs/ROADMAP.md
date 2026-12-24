@@ -33,16 +33,25 @@ leaderboard score is a black box and validation is guesswork.
 - [x] Freeze seeds: `compare_protocols()` demonstrates how much score varies across random splits.
 - Deliverable: `src/reid/protocol.py` + `tests/test_protocol.py` (9 tests) + `src/baseline/run_synthetic_baseline.py` (all sanity checks pass).
 
-## Phase 3 — First real embeddings (2-3 sessions) — IN PROGRESS
+## Phase 3 — First real embeddings (2-3 sessions) — COMPLETE
 
 - [x] Dress rehearsal on simulated coat patterns (`src/experiments/run_patterned_images_experiment.py`):
       handcrafted task-aligned features 1.0 mAP; random-init ResNet-18 0.80 -> 0.82 after
       k-reciprocal re-ranking; random-similarity reference 0.18. ImageNet weights blocked
       by local proxy (script degrades gracefully).
-- [ ] Download a small subset of the public jaguar dataset (or use any animal re-ID data).
-- [ ] Extract embeddings with an off-the-shelf ImageNet backbone (`src/reid/embeddings.py`).
-- [ ] Cosine similarity + retrieval -> measure mAP on the validation split (`src/reid/protocol.py`).
-- Deliverable: script + journal entry with the real number.
+- [x] Downloaded the public jaguar dataset (`jaguaridentification/jaguars`,
+      `cropped_head` split, 3,098 images / 32 identities / 19..297 per identity)
+      via `hf-mirror.com`, with `src/reid/real_data.py` decoding Parquet shards
+      into a gitignored image cache.
+- [x] Extracted embeddings with an off-the-shelf ImageNet backbone
+      (`src/reid/embeddings.py`: fixed `build_backbone` to use `"DEFAULT"`
+      weights per model; mirrored ResNet-18 weights from OpenMMLab).
+- [x] Cosine similarity + retrieval -> measured mAP on the frozen validation
+      split (`src/experiments/run_real_jaguar_experiment.py`): pretrained
+      ResNet-18 @224 = **0.3101 balanced mAP** (unbalanced 0.2931, CMC rank-1
+      0.8067), vs random-init 0.2099. See `docs/notes/07-real-data.md`.
+- Deliverable: `src/reid/real_data.py` + `src/experiments/run_real_jaguar_experiment.py`
+  + `docs/notes/07-real-data.md` + real numbers in the journal.
 
 ## Phase 4 — Metric learning (2-3 sessions) — COMPLETE
 
@@ -74,8 +83,15 @@ leaderboard score is a black box and validation is guesswork.
       (0.9750 -> 1.0000); mixing OOD flip views into the view set drags the
       trained result back down (1.0 -> 0.85). Whether TTA pays depends on
       feature quality, not just on whether the view is plausible.
+- [x] Re-measured tricks on REAL jaguar photos (session 12,
+      `run_real_jaguar_experiment.py`): multi-scale TTA **+0.0126** (0.3101 ->
+      0.3227); GeM **-0.0107** (reverses the synthetic gain); k-reciprocal
+      neutral at blend >= 0.3, pure rerank 0.1281; higher resolution wins
+      (112 0.2577 < 224 0.3101 < 320 0.3306), settling the random-init
+      "low-res better" artifact question.
 - Deliverable: `docs/notes/04-retrieval-tricks.md` (k-reciprocal + blending +
-  GeM + flip TTA + multi-scale TTA verified) + code.
+  GeM + flip TTA + multi-scale TTA verified) + `docs/notes/07-real-data.md`
+  (real-data re-measurement) + code.
 
 ## Phase 6 — Error analysis and polish (ongoing) — STARTED
 
@@ -87,8 +103,11 @@ leaderboard score is a black box and validation is guesswork.
       queries). Trained: failure collapses to one pair (jag_06 -> jag_04).
 - [x] Inspect worst queries: `worst_queries` returns the bottom-k list with
       the top-1 impostor identity attached (the targeted human-inspection
-      list). Synthetic version done — the real-data image-by-image inspection
-      is pending until the real dataset downloads.
+      list). Synthetic version done, and session 12 printed the REAL worst
+      queries with filenames (`01670.jpg` Bernard, `01673.jpg` Bernard,
+      `02921.jpg` Pollyanna, ...) + dominant impostor pairs
+      (Marcela -> Kamaikua, Medrosa -> Kwang). Visual inspection of those
+      files is the optional next human step.
 - [x] Long-tail check, dry-run on an UNBALANCED synthetic set (session 10,
       `run_longtail_synthetic_experiment.py`): per-identity counts 26..3
       give the count-vs-AP correlation variance — random-init correlation
@@ -96,9 +115,12 @@ leaderboard score is a black box and validation is guesswork.
       two NaN causes (zero count variance vs zero failures), and the gotcha
       that identities with 1 val image fall out of the scored view at
       educational scale. The REAL-data correlation still needs Phase 3.
-- [ ] Long-tail check on REAL data: same correlation on the real 13-183-
-      images-per-identity distribution, plus real-image worst-query
-      inspection (blocked on the dataset download).
+- [x] Long-tail check on REAL data (session 12,
+      `run_real_jaguar_experiment.py`): count-vs-AP correlation **-0.125**
+      on the real 19..297-images-per-identity distribution (weak negative —
+      rarity alone does not explain failure; worst Abril AP 0.0937 with 8
+      queries, best Pollyanna AP 0.7017 with 6 queries), plus real-image
+      worst-query and impostor-pair tables. See `docs/notes/07-real-data.md`.
 - [x] Resolution / backbone swaps only after validation protocol is
       preserved (session 10, `run_resolution_backbone_experiment.py` +
       `image_size` in `embeddings.py`): 2x3 sweep, all cells pass the
@@ -116,6 +138,10 @@ leaderboard score is a black box and validation is guesswork.
       task and stays open for real/pretrained data. First run's sanity
       assertion caught a silent train-index/full-dataset index-space bug
       (training on a scrambled subset incl. val images) — assertions work.
+- [ ] Fine-tune the pretrained backbone on REAL jaguar data with ArcFace /
+      batch-hard triplets (target: lift the 0.3101 balanced mAP baseline and
+      fix the rank-1 0.8067 vs mAP 0.3101 ranking gap), then re-sweep
+      resolution and TTA on the adapted features.
 
 ## Rules of the project
 

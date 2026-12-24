@@ -186,11 +186,6 @@ def extract_embeddings_multiview(
     if not views:
         raise ValueError("need at least one TTAView")
 
-    tensors = []
-    for path in image_paths:
-        img = Image.open(path).convert("RGB")
-        tensors.append(img)  # keep PIL images; each view resizes separately
-
     model.eval()
     device = next(model.parameters()).device
 
@@ -212,10 +207,14 @@ def extract_embeddings_multiview(
                 ]
             )
             chunks = []
-            for start in range(0, len(tensors), batch_size):
-                batch = torch.stack(
-                    [tf(img) for img in tensors[start : start + batch_size]]
-                ).to(device)
+            # Open images per batch: on real data (3,000+ files) holding every
+            # PIL handle at once can exhaust the OS file descriptor limit.
+            for start in range(0, len(image_paths), batch_size):
+                batch = []
+                for path in image_paths[start : start + batch_size]:
+                    with Image.open(path) as img:
+                        batch.append(tf(img.convert("RGB")))
+                batch = torch.stack(batch).to(device)
                 if view.flip:
                     batch = torch.flip(batch, dims=[3])  # mirror left/right
                 features = model(batch)
